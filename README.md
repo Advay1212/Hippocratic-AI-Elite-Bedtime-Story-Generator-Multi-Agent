@@ -1,4 +1,4 @@
-# Hippocracy AI — Elite Bedtime Story Generator (Multi-Agent)
+# Hippocratic AI — Elite Bedtime Story Generator (Multi-Agent)
 
 ## Design Philosophy
 A bedtime story isn’t “just text.” It’s a small, safety-critical emotional experience.
