@@ -76,9 +76,6 @@ Automatic fail logic remains in place for hard violations.
 5. **Story history + feedback loop**: store results locally and incorporate parent/child thumbs-up signals.
 
 ## Architecture Diagram
-An architecture diagram artifact is included:
-- `architecture_diagram.png`
-
 It shows the flow:
 User Input → Planner → Storyteller → Safety Judge → Quality Judge → Reviser → Final Story
 
