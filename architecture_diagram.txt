@@ -1,0 +1,16 @@
+Architecture Diagram (render intent)
+
+User Input
+  ↓
+Planner Agent
+  ↓
+Story Generator (Storyteller)
+  ↓
+Safety Judge
+  ↓
+Quality Judge
+  ↓
+Revision Agent (loop)
+  ↓
+Final Story
+
