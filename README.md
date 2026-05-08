@@ -87,6 +87,97 @@ User Input → Planner → Storyteller → Safety Judge → Quality Judge → Re
 3. Run:
    - `python main.py`
 
+## Code Documentation (Production-Grade)
+This project is intentionally structured as a **multi-agent pipeline**.
+To keep it maintainable and “prod-grade”, each module includes clear responsibilities, input/output contracts, and (where applicable) logging expectations.
+
+### Documentation standards (per .py file)
+For every `.py` file, keep these items documented in the module docstring and/or function docstrings:
+- **Purpose**: what the module/agent does in the pipeline.
+- **Inputs / Outputs**: the primary parameters and return types.
+- **Key invariants**: assumptions that must remain true (e.g., “judge JSON must conform to schema”).
+- **Failure modes**: what errors can happen and how they should be handled.
+- **Operational notes**: performance/rate-limit considerations and any retry logic.
+
+### Logging standards (per logger / logging site)
+The repo uses a production-style structured logger (`utils/logger.py`) that emits JSON logs.
+
+Follow these rules when adding/updating log lines:
+- **Use contextual logging**: include `iteration`, `agent_name` (planner/storyteller/judge/reviser), and `model`.
+- **Log decisions, not just events**: record why the pipeline continued/revised (thresholds, judge pass/fail, detected issues).
+- **Avoid sensitive data**: never log API keys or raw prompt secrets; redact/omit user data if needed.
+- **Log structured evaluation**: for judges, log `total_score`, `passed`, and the top actionable issues.
+- **Log retry behavior**: record retry attempt count and categorize errors (rate limit vs auth vs unknown).
+- **Keep logs deterministic**: stable keys/labels so logs can be aggregated.
+
+
+### Module-by-module responsibilities (including logger usage)
+Below is the intended “readme-level” documentation for each Python module in this repo.
+
+#### `main.py`
+- **Role**: Orchestrates the full pipeline.
+- **Key behavior**:
+  - Runs Planner → initial Storyteller draft.
+  - Runs Safety Judge + Quality Judge per iteration.
+  - Enforces a refinement journey (forced evaluation of iterations 1 and 2).
+  - Chooses best story using scores and revision transparency.
+- **Operational concerns**:
+  - Handles `AuthenticationError` and `RateLimitError` with user-friendly messages.
+  - Tracks approximate model/judge call counts and total runtime.
+
+#### `agents/planner.py`
+- **Role**: Converts a raw user request into a structured `StoryPlan`.
+- **Key behavior**:
+  - Loads `prompts/planner_prompt.txt`.
+  - Uses JSON-mode output and validates it against `models.schemas.StoryPlan`.
+- **Invariant**: planner output must be parseable and schema-valid.
+
+#### `agents/storyteller.py`
+- **Role**: Generates the bedtime story text from a validated `StoryPlan`.
+- **Key behavior**:
+  - Loads `prompts/storyteller_prompt.txt`.
+  - Produces warm, calming, age-appropriate prose based on the plan fields.
+- **Output contract**: returns raw story text.
+
+#### `agents/judges.py`
+- **Role**: Evaluates a story with two specialized judges.
+- **Key behavior**:
+  - `run_safety_judge`: returns `SafetyEvaluation` (child safety + sleep suitability).
+  - `run_quality_judge`: returns `QualityEvaluation` (coherence, pacing, character voice, etc.).
+- **Invariant**: judge outputs must be validated against Pydantic schemas.
+- **Operational concerns**: judges should be consistent; temperatures are set low for reliability.
+
+#### `agents/reviser.py`
+- **Role**: Produces a revised story using structured judge feedback.
+- **Key behavior**:
+  - Builds a rich feedback brief (scores, strengths, issues, revision guidance).
+  - Instructs the model to preserve strengths and surgically address issues.
+- **Priority rule**: safety issues must be fixed before craft polish.
+
+#### `models/schemas.py`
+- **Role**: Defines Pydantic schemas used for contract enforcement across agents.
+- **Key behavior**:
+  - `StoryPlan` defines the blueprint structure.
+  - `SafetyEvaluation` and `QualityEvaluation` define scoring fields and transparency fields.
+  - `PipelineResult` defines the final orchestration output.
+
+#### `utils/helpers.py`
+- **Role**: User-facing console output and prompt loading.
+- **Key behavior**:
+  - `load_prompt(...)`: reads prompt text from `prompts/`.
+  - `print_*` functions: render plan, story, and evaluation tables.
+  - `validate_environment`: ensures `OPENAI_API_KEY` exists.
+
+#### `utils/openai_client.py`
+- **Role**: Centralized OpenAI API access.
+- **Key behavior**:
+  - Lazily initializes a singleton client.
+  - `chat(...)`: chat completion with retry/backoff.
+  - `chat_json(...)`: JSON-mode request + Pydantic validation.
+- **Operational concerns**:
+  - Retry behavior should be logged (attempt number, error type) in production.
+  - Never log API keys.
+
 ## Build Note
 I implemented these upgrades in about 2 hours focused on making the pipeline feel evaluation-driven and genuinely iterative (revision transparency, forced refinement behavior, and more calibrated scoring), while preserving the existing architecture and keeping the system product-grade.
 

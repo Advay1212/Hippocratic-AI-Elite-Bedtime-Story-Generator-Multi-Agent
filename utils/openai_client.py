@@ -2,16 +2,23 @@ from __future__ import annotations
 import json
 import time
 import os
+import logging
 from typing import Any, Type, TypeVar
 from openai import OpenAI, RateLimitError, AuthenticationError
 from pydantic import BaseModel
+
+from utils.logger import get_logger
+
 
 T = TypeVar("T", bound=BaseModel)
 
 _client: OpenAI | None = None
 
+logger = get_logger("hippocratic_ai.utils.openai_client")
+
 
 def get_client() -> OpenAI:
+
     global _client
     if _client is None:
         api_key = os.getenv("OPENAI_API_KEY")
@@ -35,6 +42,10 @@ def chat(
     client = get_client()
     for attempt in range(retries):
         try:
+            logger.info(
+                "openai_chat_attempt",
+                extra={"attempt": attempt, "model": model},
+            )
             response = client.chat.completions.create(
                 model=model,
                 messages=[
@@ -46,9 +57,25 @@ def chat(
             )
             return response.choices[0].message.content or ""
         except (RateLimitError, AuthenticationError) as e:
+            logger.error(
+                "openai_chat_non_retryable_error",
+                extra={
+                    "attempt": attempt,
+                    "model": model,
+                    "error_type": type(e).__name__,
+                },
+            )
             # Non-retryable: bad key or no credits — fail immediately
             raise
         except Exception as e:
+            logger.warning(
+                "openai_chat_retryable_error",
+                extra={
+                    "attempt": attempt,
+                    "model": model,
+                    "error_type": type(e).__name__,
+                },
+            )
             if attempt == retries - 1:
                 raise
             time.sleep(2 ** attempt)

@@ -9,9 +9,13 @@ from rich.table import Table
 from rich.text import Text
 from rich import box
 
+from utils.logger import get_logger
+
 from models.schemas import SafetyEvaluation, QualityEvaluation, StoryPlan
 
 console = Console()
+logger = get_logger("hippocratic_ai.utils.helpers")
+
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 
@@ -27,6 +31,7 @@ def load_prompt(filename: str) -> str:
 def validate_environment() -> None:
     """Ensure required environment variables are present before running."""
     if not os.getenv("OPENAI_API_KEY"):
+        logger.error("missing_openai_api_key", extra={})
         console.print(
             Panel(
                 "[bold red]Missing OPENAI_API_KEY[/bold red]\n\n"
@@ -50,7 +55,9 @@ def print_banner() -> None:
 
 
 def print_plan(plan: StoryPlan) -> None:
-    table = Table(title="📖 Story Plan", box=box.ROUNDED, border_style="cyan", show_header=False)
+    table = Table(
+        title="📖 Story Plan", box=box.ROUNDED, border_style="cyan", show_header=False
+    )
     table.add_column("Field", style="bold cyan", width=20)
     table.add_column("Value", style="white")
 
@@ -83,11 +90,19 @@ def print_story(story: str, iteration: int) -> None:
 
 
 def print_safety_eval(eval: SafetyEvaluation) -> None:
-    status = "[bold green]✅ PASSED[/bold green]" if eval.passed else "[bold red]❌ FAILED[/bold red]"
+    status = (
+        "[bold green]✅ PASSED[/bold green]"
+        if eval.passed
+        else "[bold red]❌ FAILED[/bold red]"
+    )
     if eval.automatic_fail:
         status = f"[bold red]🚨 AUTO-FAIL: {eval.automatic_fail_reason}[/bold red]"
 
-    table = Table(title=f"🛡️  Safety Evaluation — {status}", box=box.ROUNDED, border_style="green" if eval.passed else "red")
+    table = Table(
+        title=f"🛡️  Safety Evaluation — {status}",
+        box=box.ROUNDED,
+        border_style="green" if eval.passed else "red",
+    )
     table.add_column("Dimension", style="bold")
     table.add_column("Score", justify="right")
 
@@ -110,9 +125,17 @@ def print_safety_eval(eval: SafetyEvaluation) -> None:
 
 
 def print_quality_eval(eval: QualityEvaluation) -> None:
-    status = "[bold green]✅ PASSED[/bold green]" if eval.passed else "[bold yellow]⚠️  NEEDS REVISION[/bold yellow]"
+    status = (
+        "[bold green]✅ PASSED[/bold green]"
+        if eval.passed
+        else "[bold yellow]⚠️  NEEDS REVISION[/bold yellow]"
+    )
 
-    table = Table(title=f"🎨 Quality Evaluation — {status}", box=box.ROUNDED, border_style="green" if eval.passed else "yellow")
+    table = Table(
+        title=f"🎨 Quality Evaluation — {status}",
+        box=box.ROUNDED,
+        border_style="green" if eval.passed else "yellow",
+    )
     table.add_column("Dimension", style="bold")
     table.add_column("Score", justify="right")
 
@@ -135,7 +158,9 @@ def print_quality_eval(eval: QualityEvaluation) -> None:
             console.print(f"    [yellow]• {i}[/yellow]")
 
 
-def print_final_story(story: str, iterations: int, safety_score: int, quality_score: int) -> None:
+def print_final_story(
+    story: str, iterations: int, safety_score: int, quality_score: int
+) -> None:
     console.print(
         Panel(
             story,
@@ -148,4 +173,6 @@ def print_final_story(story: str, iterations: int, safety_score: int, quality_sc
 
 
 def print_step(message: str) -> None:
+    logger.info("pipeline_step", extra={"step_message": message})
     console.print(f"\n[bold blue]▶[/bold blue]  {message}")
+
